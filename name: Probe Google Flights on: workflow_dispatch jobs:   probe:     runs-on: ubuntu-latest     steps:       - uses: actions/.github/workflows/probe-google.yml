@@ -1,0 +1,32 @@
+name: Probe Google Flights
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install fast-flights==3.1.0
+      - name: Search all 8 directions
+        shell: python
+        run: |
+          import os, traceback
+          from fast_flights import FlightQuery, Passengers, create_query, get_flights
+          routes = ["BAH-RUH","DMM-RUH","BAH-JED","DMM-JED","RUH-BAH","RUH-DMM","JED-BAH","JED-DMM"]
+          out = open(os.environ["GITHUB_STEP_SUMMARY"], "a")
+          for r in routes:
+              a, b = r.split("-")
+              out.write(f"\n### {r} on 2026-12-10\n")
+              try:
+                  q = create_query(
+                      flights=[FlightQuery(date="2026-12-10", from_airport=a, to_airport=b, max_stops=0)],
+                      seat="economy", trip="one-way", passengers=Passengers(adults=1))
+                  res = get_flights(q)
+                  flights = list(getattr(res, "flights", res) or [])
+                  out.write(f"**{len(flights)} direct flights found**\n\n")
+                  for f in flights:
+                      out.write(f"- `{str(f)[:250]}`\n")
+              except Exception as e:
+                  out.write(f"**FAILED:** `{type(e).__name__}: {str(e)[:300]}`\n")
+                  traceback.print_exc()
